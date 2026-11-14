@@ -1,0 +1,423 @@
+{
+  "version": 1,
+  "_comment": "开源协议合规策略。license-audit.py 读这份文件做判定。改这里 = 改公司的合规口径，改完建议跑 bin/selftest.sh。（CC 内容类口径：NC⇒source-available 分发即违规；ND⇒custom 可原样分发但给 ATTENTION；纯 BY/SA 沿用 permissive/strong-copyleft；素材许可先登 templates/ASSET-LICENSES.md）",
+  "modes": {
+    "internal": "仅内部使用，不对外分发（不改代码、不发布）",
+    "service": "以 SaaS/网络服务形式提供，用户远程交互（不交付二进制）",
+    "distribute": "对外分发：发布仓库、交付安装包/容器镜像/固件、卖二进制"
+  },
+  "default_mode": "distribute",
+  "license_classes": {
+    "public-domain": {
+      "desc": "公有领域/放弃版权，无义务",
+      "actions": {
+        "internal": "OK",
+        "service": "OK",
+        "distribute": "OK"
+      }
+    },
+    "permissive": {
+      "desc": "宽松协议，保留声明即可",
+      "actions": {
+        "internal": "OK",
+        "service": "OK",
+        "distribute": "OK"
+      }
+    },
+    "weak-copyleft": {
+      "desc": "弱 copyleft：只对被修改的文件/库本身生效",
+      "actions": {
+        "internal": "OK",
+        "service": "OK",
+        "distribute": "ATTENTION"
+      }
+    },
+    "strong-copyleft": {
+      "desc": "强 copyleft：分发时传染整个衍生作品",
+      "actions": {
+        "internal": "OK",
+        "service": "ATTENTION",
+        "distribute": "VIOLATION"
+      }
+    },
+    "network-copyleft": {
+      "desc": "网络 copyleft：把服务端也纳入开源义务",
+      "actions": {
+        "internal": "OK",
+        "service": "VIOLATION",
+        "distribute": "VIOLATION"
+      }
+    },
+    "source-available": {
+      "desc": "源码可见但非 OSI 开源，商用/托管受限",
+      "actions": {
+        "internal": "ATTENTION",
+        "service": "VIOLATION",
+        "distribute": "VIOLATION"
+      }
+    },
+    "custom": {
+      "desc": "厂商自定义许可（非标准 SPDX），条款须人工读一遍",
+      "actions": {
+        "internal": "OK",
+        "service": "OK",
+        "distribute": "ATTENTION"
+      }
+    },
+    "unknown": {
+      "desc": "无法识别或无许可证声明 —— 默认按最严处理",
+      "actions": {
+        "internal": "UNKNOWN",
+        "service": "UNKNOWN",
+        "distribute": "UNKNOWN"
+      }
+    }
+  },
+  "licenses": {
+    "0BSD": {
+      "class": "permissive"
+    },
+    "MIT": {
+      "class": "permissive",
+      "note": "分发须保留版权声明与许可全文"
+    },
+    "MIT-0": {
+      "class": "permissive"
+    },
+    "ISC": {
+      "class": "permissive",
+      "note": "分发须保留版权声明与许可全文"
+    },
+    "BSD-2-Clause": {
+      "class": "permissive",
+      "note": "分发须保留版权声明与许可全文"
+    },
+    "BSD-3-Clause": {
+      "class": "permissive",
+      "note": "分发须保留版权声明与许可全文；不得用作者名背书"
+    },
+    "BSD-4-Clause": {
+      "class": "permissive",
+      "note": "含广告条款，须在宣传材料中致谢（很罕见，建议换掉）"
+    },
+    "Apache-1.1": {
+      "class": "permissive"
+    },
+    "Apache-2.0": {
+      "class": "permissive",
+      "note": "分发须附 LICENSE 全文 + 保留上游 NOTICE；含专利授权与终止条款"
+    },
+    "Zlib": {
+      "class": "permissive"
+    },
+    "Libpng": {
+      "class": "permissive"
+    },
+    "BSL-1.0": {
+      "class": "permissive"
+    },
+    "MS-PL": {
+      "class": "permissive"
+    },
+    "NCSA": {
+      "class": "permissive"
+    },
+    "X11": {
+      "class": "permissive"
+    },
+    "PostgreSQL": {
+      "class": "permissive"
+    },
+    "JSON": {
+      "class": "permissive",
+      "note": "含\"不得用于恶行\"条款，严格说不算纯宽松"
+    },
+    "Ruby": {
+      "class": "permissive"
+    },
+    "Python-2.0": {
+      "class": "permissive"
+    },
+    "PSF-2.0": {
+      "class": "permissive"
+    },
+    "Artistic-2.0": {
+      "class": "permissive"
+    },
+    "BlueOak-1.0.0": {
+      "class": "permissive"
+    },
+    "MulanPSL-2.0": {
+      "class": "permissive",
+      "note": "木兰宽松许可证 v2（国内项目常用），与 Apache-2.0 同为宽松型"
+    },
+    "Unicode-DFS-2016": {
+      "class": "permissive"
+    },
+    "OFL-1.1": {
+      "class": "permissive",
+      "note": "字体：可随产品分发，但字体本身不得单独售卖，改名需改字体名"
+    },
+    "CC0-1.0": {
+      "class": "public-domain"
+    },
+    "Unlicense": {
+      "class": "public-domain"
+    },
+    "WTFPL": {
+      "class": "public-domain"
+    },
+    "CC-BY-3.0": {
+      "class": "permissive",
+      "note": "内容/素材类：分发须署名"
+    },
+    "CC-BY-4.0": {
+      "class": "permissive",
+      "note": "内容/素材类：分发须署名"
+    },
+    "MPL-1.1": {
+      "class": "weak-copyleft"
+    },
+    "MPL-2.0": {
+      "class": "weak-copyleft",
+      "note": "分发时：被修改过的文件须以其源码形式公开；未改文件只需附许可"
+    },
+    "EPL-1.0": {
+      "class": "weak-copyleft"
+    },
+    "EPL-2.0": {
+      "class": "weak-copyleft",
+      "note": "分发时：被修改的 EPL 组件须公开源码"
+    },
+    "CDDL-1.0": {
+      "class": "weak-copyleft"
+    },
+    "CDDL-1.1": {
+      "class": "weak-copyleft"
+    },
+    "CPL-1.0": {
+      "class": "weak-copyleft"
+    },
+    "LGPL-2.0": {
+      "class": "weak-copyleft",
+      "note": "分发时：动态链接即可；须允许用户替换该库并提供库源码获取方式"
+    },
+    "LGPL-2.1": {
+      "class": "weak-copyleft",
+      "note": "分发时：动态链接即可；须允许用户替换该库并提供库源码获取方式"
+    },
+    "LGPL-3.0": {
+      "class": "weak-copyleft",
+      "note": "分发时：动态链接即可；须允许用户替换该库并提供库源码获取方式"
+    },
+    "LGPL-2.1-with-unRAR": {
+      "class": "weak-copyleft",
+      "note": "7-Zip 特有：LGPL + unRAR 限制。分发须附许可全文，且不得用其解 RAR 做竞品"
+    },
+    "GPL-1.0": {
+      "class": "strong-copyleft"
+    },
+    "GPL-2.0": {
+      "class": "strong-copyleft",
+      "note": "分发即须整体以 GPL-2.0 提供源码"
+    },
+    "GPL-3.0": {
+      "class": "strong-copyleft",
+      "note": "分发即须整体以 GPL-3.0 提供源码，并含反 Tivoization/专利条款"
+    },
+    "OSL-3.0": {
+      "class": "strong-copyleft"
+    },
+    "CC-BY-SA-4.0": {
+      "class": "strong-copyleft",
+      "note": "内容/素材类：衍生作品须同协议共享"
+    },
+    "AGPL-1.0": {
+      "class": "network-copyleft"
+    },
+    "AGPL-3.0": {
+      "class": "network-copyleft",
+      "note": "只要用户通过网络与你交互，就必须能拿到完整源码"
+    },
+    "SSPL-1.0": {
+      "class": "source-available",
+      "note": "非 OSI 开源：提供服务即须开源整个服务栈"
+    },
+    "BUSL-1.1": {
+      "class": "source-available",
+      "note": "非 OSI 开源：有商用/时间限制"
+    },
+    "Elastic-2.0": {
+      "class": "source-available",
+      "note": "非 OSI 开源：不得提供托管服务"
+    },
+    "Commons-Clause": {
+      "class": "source-available",
+      "note": "非 OSI 开源：不得商用"
+    },
+    "CC-BY-NC-4.0": {
+      "class": "source-available",
+      "note": "非商用"
+    },
+    "CC-BY-ND-4.0": {
+      "class": "custom",
+      "note": "内容/素材类：可原样分发（含商用），须署名且不得修改/演绎；一旦改动即违约。用 custom 是为了让分发时给 ATTENTION 而不是 OK"
+    },
+    "CC-BY-NC-SA-4.0": {
+      "class": "source-available",
+      "note": "内容/素材类：非商用 + 衍生作品须同协议共享（不能卖，也不能换成别的协议）"
+    },
+    "CC-BY-NC-ND-4.0": {
+      "class": "source-available",
+      "note": "内容/素材类：最严一档——只能原样、非商用转载；禁商用、禁修改演绎"
+    },
+    "UNLICENSED": {
+      "class": "unknown",
+      "note": "包作者明确声明\"未授权\"：默认全保留，不得分发"
+    },
+    "NOASSERTION": {
+      "class": "unknown",
+      "note": "上游元数据缺失，须人工确认"
+    },
+    "MIT-CMU": {
+      "class": "permissive",
+      "note": "Pillow 用的 CMU 变体 MIT"
+    },
+    "CNRI-Python": {
+      "class": "permissive",
+      "note": "Python 的 CNRI 历史许可，宽松"
+    }
+  },
+  "exceptions": {
+    "Classpath-exception-2.0": {
+      "action": "OK",
+      "note": "GPL+Classpath：链接它不传染，可当宽松处理"
+    },
+    "LLVM-exception": {
+      "action": "OK",
+      "note": "Apache-2.0 WITH LLVM-exception：可当宽松处理"
+    },
+    "GCC-exception-3.1": {
+      "action": "OK",
+      "note": "GCC 运行时库特例"
+    },
+    "OpenSSL-exception": {
+      "action": "OK",
+      "note": "GPL 与 OpenSSL 链接的例外"
+    },
+    "Autoconf-exception-3.0": {
+      "action": "OK"
+    },
+    "Bison-exception-2.2": {
+      "action": "OK"
+    },
+    "Font-exception-2.0": {
+      "action": "OK"
+    },
+    "Linux-syscall-note": {
+      "action": "OK",
+      "note": "用户态程序调内核系统调用不算衍生作品"
+    },
+    "Universal-FOSS-exception-1.0": {
+      "action": "OK"
+    }
+  },
+  "custom_patterns": [
+    {
+      "contains": "affero",
+      "class": "network-copyleft",
+      "note": "AGPL 或商业双许可（PyMuPDF / Ghostscript 类）：不开源就必须买商业授权"
+    },
+    {
+      "contains": "no charge",
+      "class": "custom",
+      "note": "GSAP 类自定义许可：免费使用（含商用），但须保留声明；不得把其源码做竞品工具"
+    },
+    {
+      "contains": "polyform",
+      "class": "source-available",
+      "note": "PolyForm 系列：非 OSI 开源"
+    },
+    {
+      "contains": "proprietary",
+      "class": "source-available",
+      "note": "厂商专有许可"
+    },
+    {
+      "contains": "all rights reserved",
+      "class": "source-available",
+      "note": "保留所有权利 = 未授权使用"
+    }
+  ],
+  "same_family_allowed": {
+    "_comment": "项目自身是 copyleft 时，同族依赖不再算违规（例：GPL-3.0 项目用 GPL-3.0 库 = 合法）",
+    "GPL-2.0": [
+      "GPL-2.0",
+      "LGPL-2.0",
+      "LGPL-2.1"
+    ],
+    "GPL-3.0": [
+      "GPL-3.0",
+      "LGPL-3.0",
+      "GPL-2.0"
+    ],
+    "AGPL-3.0": [
+      "AGPL-3.0",
+      "GPL-3.0",
+      "LGPL-3.0",
+      "GPL-2.0"
+    ],
+    "LGPL-2.1": [
+      "LGPL-2.1",
+      "LGPL-2.0"
+    ],
+    "LGPL-3.0": [
+      "LGPL-3.0",
+      "LGPL-2.1"
+    ],
+    "MPL-2.0": [
+      "MPL-2.0"
+    ],
+    "EPL-2.0": [
+      "EPL-2.0"
+    ]
+  },
+  "rules": {
+    "vendored_binary_requires_attribution": true,
+    "missing_project_license": true,
+    "attribution_files": [
+      "THIRD-PARTY.md",
+      "THIRD-PARTY-NOTICES.md",
+      "THIRD_PARTY_NOTICES.md",
+      "NOTICE",
+      "NOTICE.md",
+      "NOTICE.txt",
+      "COPYING",
+      "CREDITS.md"
+    ],
+    "skip_dir_names": [
+      "node_modules",
+      ".git",
+      "__pycache__",
+      ".venv",
+      "venv",
+      ".mypy_cache",
+      "site-packages",
+      ".pnpm-store"
+    ],
+    "vendored_binary_exts": [
+      ".exe",
+      ".dll",
+      ".so",
+      ".dylib",
+      ".node",
+      ".jar",
+      ".whl",
+      ".msi",
+      ".dmg",
+      ".apk",
+      ".ipa"
+    ],
+    "vendored_binary_min_size": 102400
+  }
+}

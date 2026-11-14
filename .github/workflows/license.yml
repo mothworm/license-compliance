@@ -1,0 +1,69 @@
+name: license-compliance
+
+# 守两条线：① 工具自己的断言不能退化 ② 仓库自己的协议合规不能退化
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    name: 回归自测（全量断言）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 跑断言
+        run: python3 bin/selftest.py
+
+  audit:
+    name: 自审（分发形态 + strict）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # --strict 的意义：UNKNOWN（认不出的协议）默认看着像通过，最危险。
+      # 没有它，某天依赖里冒出一个奇怪许可，CI 依然绿。
+      - name: 审计本仓库
+        run: python3 bin/license-audit.py . --mode distribute --strict
+      - name: 报告留档（失败也上传，便于看具体哪条）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: license-report
+          path: out/
+          if-no-files-found: ignore
+
+  files:
+    name: 发布必备文件检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # 这三样缺任何一样，仓库对外就是"协议不明"：LICENSE 决定别人能不能用，
+      # THIRD-PARTY 说明吃了什么，SKILL.md 决定它作为 DSH skill 还能不能被加载。
+      - name: LICENSE / THIRD-PARTY.md / SKILL.md 必须存在且非空
+        run: |
+          set -eu
+          for f in LICENSE THIRD-PARTY.md SKILL.md; do
+            if [ ! -s "$f" ]; then echo "::error file=$f::缺失或为空"; exit 1; fi
+            echo "✅ $f ($(wc -c < "$f") 字节)"
+          done
+      - name: LICENSE 必须是 GitHub 认得出的文件名
+        run: |
+          set -eu
+          case "$(ls | grep -iE '^(license|copying)(\.(md|txt))?$' | head -1)" in
+            LICENSE|LICENSE.md|LICENSE.txt|COPYING) echo "✅ 文件名可用" ;;
+            *) echo "::error::根目录没有 GitHub 能自动识别的协议文件"; exit 1 ;;
+          esac

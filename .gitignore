@@ -1,0 +1,20 @@
+# 运行产物：审计报告（每次跑都会重新生成，不入库）
+out/
+.license-audit/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 改策略/脚本时留的备份（本地可回溯，但不该进公开仓库）
+*.bak-*
+*.bak
+
+# 编辑器/系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
