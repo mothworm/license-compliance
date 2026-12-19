@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "_comment": "开源协议合规策略。license-audit.py 读这份文件做判定。改这里 = 改公司的合规口径，改完建议跑 bin/selftest.sh。（CC 内容类口径：NC⇒source-available 分发即违规；ND⇒custom 可原样分发但给 ATTENTION；纯 BY/SA 沿用 permissive/strong-copyleft；素材许可先登 templates/ASSET-LICENSES.md）",
+  "version": 2,
+  "_comment": "开源协议合规策略。license-audit.py 读这份文件做判定。改这里 = 改公司的合规口径，改完建议跑 bin/selftest.py。（CC 内容类口径：NC⇒source-available 分发即违规；ND⇒custom 可原样分发但给 ATTENTION；纯 BY/SA 沿用 permissive/strong-copyleft；素材许可先登 templates/ASSET-LICENSES.md） 音频/音乐素材：--audio 读标签与 sidecar；--identify 用 AcoustID（只识别，不授权）；许可口径复用 license_classes，audio 段只补音频别名/条目/平台条款。",
   "modes": {
     "internal": "仅内部使用，不对外分发（不改代码、不发布）",
     "service": "以 SaaS/网络服务形式提供，用户远程交互（不交付二进制）",
@@ -419,5 +419,118 @@
       ".ipa"
     ],
     "vendored_binary_min_size": 102400
+  },
+  "audio": {
+    "_comment": "音频/音乐素材的增量策略。license_classes/动作矩阵复用上面的全局表；这里只补音频特有的别名、条目与平台条款模式。audioid 只认明示许可；识别（AcoustID）不等于授权。",
+    "extensions": [
+      ".mp3",
+      ".wav",
+      ".flac",
+      ".ogg",
+      ".oga",
+      ".opus",
+      ".m4a",
+      ".aac",
+      ".aiff",
+      ".aif",
+      ".wma",
+      ".mid",
+      ".midi",
+      ".sf2"
+    ],
+    "max_files": 5000,
+    "license_aliases": {
+      "cc0 1.0 universal": "CC0-1.0",
+      "public domain": "Public-Domain",
+      "public-domain": "Public-Domain",
+      "pd": "Public-Domain",
+      "公有领域": "Public-Domain",
+      "royalty free": "Royalty-Free",
+      "royalty-free": "Royalty-Free",
+      "免版税": "Royalty-Free",
+      "all rights reserved": "All-Rights-Reserved",
+      "保留所有权利": "All-Rights-Reserved"
+    },
+    "licenses": {
+      "Public-Domain": {
+        "class": "public-domain",
+        "note": "公有领域声明：仍需核实作品是否真的进入公有领域（作者、年代、法域）"
+      },
+      "Royalty-Free": {
+        "class": "custom",
+        "note": "免版税 ≠ 免版权：须读具体许可（署名/商用/再分发/Content ID/是否可改编）"
+      },
+      "All-Rights-Reserved": {
+        "class": "source-available",
+        "note": "明确保留所有权利：未取得授权不得使用"
+      }
+    },
+    "custom_patterns": [
+      {
+        "contains": "royalty",
+        "class": "custom",
+        "note": "免版税 ≠ 免版权：须读具体许可（署名/商用/再分发/Content ID/是否可改编）"
+      },
+      {
+        "contains": "pixabay",
+        "class": "custom",
+        "note": "Pixabay 平台条款：不是 CC；核对署名/商用/再分发/Content ID，并保存条款快照"
+      },
+      {
+        "contains": "youtube audio library",
+        "class": "custom",
+        "note": "YouTube 音频库条款：部分曲目需署名，且可能被 Content ID 认领"
+      },
+      {
+        "contains": "epidemic sound",
+        "class": "custom",
+        "note": "Epidemic Sound 订阅条款：订阅期内可商用，取消后部分内容受限"
+      },
+      {
+        "contains": "artlist",
+        "class": "custom",
+        "note": "Artlist 订阅条款：按订阅与使用范围判断"
+      },
+      {
+        "contains": "uppbeat",
+        "class": "custom",
+        "note": "Uppbeat 条款：免费档通常需署名，付费档范围不同"
+      },
+      {
+        "contains": "soundstripe",
+        "class": "custom",
+        "note": "Soundstripe 订阅条款：按订阅与使用范围判断"
+      },
+      {
+        "contains": "audiojungle",
+        "class": "custom",
+        "note": "AudioJungle/Envato 条款：需购买相应许可，注意再分发"
+      },
+      {
+        "contains": "envato",
+        "class": "custom",
+        "note": "Envato 条款：需购买相应许可，注意再分发"
+      },
+      {
+        "contains": "storyblocks",
+        "class": "custom",
+        "note": "Storyblocks 订阅条款：按订阅与使用范围判断"
+      },
+      {
+        "contains": "free for commercial",
+        "class": "custom",
+        "note": "自由商用声明：须核对是否允许再分发、改编、署名与 Content ID"
+      },
+      {
+        "contains": "free to use",
+        "class": "custom",
+        "note": "自由使用声明：须核对是否允许再分发、改编、署名与 Content ID"
+      },
+      {
+        "contains": "fameware",
+        "class": "custom",
+        "note": "fameware 类许可：通常要求署名、禁止出售/部分禁商用，使用前读原文"
+      }
+    ]
   }
 }

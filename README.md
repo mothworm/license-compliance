@@ -1,12 +1,14 @@
-# license-compliance —— 开源协议合规审计（工作区自建，零依赖）
+# license-compliance —— 开源协议与音乐素材合规审计（工作区自建，零依赖）
 
-回答三个问题，且**不需要装任何东西**：
+回答这几个问题，且**不需要装任何东西**：
 
 1. 这个项目自己声明的是什么协议？
 2. 它依赖/打包了哪些东西，各自是什么协议？
 3. 按我们的策略和「分发形态」，哪些是**违规**、哪些只要**补义务**就能发？
+4. （可选 `--audio`）项目里的音乐/音频/BGM/MIDI/音色库，有没有明示许可？能不能随项目发？
 
-> 依赖：**仅 Python 3 标准库**（连 PyYAML 都不用）。不联网、不写仓库外。
+> 依赖：**仅 Python 3 标准库**（连 PyYAML 都不用）。**默认不联网**、不写仓库外；
+> 只有 `--audio --identify` 会调用外部 `fpcalc`（Chromaprint）和 AcoustID，且只发送音频指纹。
 > 形态：**独立 CLI + 一份配套 skill**（`SKILL.md`）。不装任何东西也能直接跑。
 
 ## 安装与运行（给外部使用者）
@@ -71,12 +73,85 @@ python3 bin/license-audit.py <项目> --emit-third-party <项目>/THIRD-PARTY.md
 python3 bin/license-audit.py <项目> --emit-license MIT --holder "你的名字"
 python3 bin/license-audit.py <项目> --emit-license Apache-2.0   # 长文本照搬系统官方全文
 
-# 5）改完策略或改完脚本，跑回归自测（全量断言，每个都对应一个真踩过的坑；数量以最后一行输出为准）
+# 5）音乐/音频素材：读标签 + sidecar（默认离线）
+python3 bin/license-audit.py <项目> --audio --mode distribute
+
+# 5b）可选：再用 AcoustID 做指纹识别（需要 fpcalc + 环境变量 ACOUSTID_CLIENT_KEY）
+python3 bin/license-audit.py <项目> --audio --identify --mode distribute
+
+# 6）改完策略或改完脚本，跑回归自测（全量断言，每个都对应一个真踩过的坑；数量以最后一行输出为准）
 python3 bin/selftest.py
 ```
 
 报告落在 `out/<项目名>-<时间>.md`。终端摘要之外，退出码可用作 CI 门禁：
 `0` 通过 / `1` 有违规 / `2` 有无法判定且加了 `--strict`。
+
+## 音乐 / 音频素材（`--audio`）
+
+适用：项目里有 `mp3 / wav / flac / ogg / opus / m4a / aac / aiff / wma / mid / midi / sf2`，想知道「这些音乐能不能随项目发」。
+
+```bash
+python3 bin/license-audit.py <项目> --audio --mode distribute
+```
+
+它做的事：
+
+- 读**文件内标签**：ID3v1/v2（MP3）、Vorbis comment（FLAC/Ogg）、MP4 atom（M4A）、RIFF INFO（WAV）、AIFF 文本块、MIDI 的版权/标题 meta 事件、SF2 的 `ICOP/INAM/ISFT`。
+- 读**同名 sidecar**（优先级高于嵌入标签）：`<name>.license.json` / `<name>.license.txt` / `<name>.license`，以及 `.LICENSE` / `.LICENSE.txt`。
+- 把许可归一到 `policy.json` 里的 id，用同一套「分发形态」判定；**没写许可就是 `UNKNOWN`**，不会默认当免费。
+- 对 `CC-BY*` 类，如果缺作者/来源/许可链接，会把 `OK` 降为 `ATTENTION`：署名不完整就不算合规。
+
+sidecar JSON 示例（放在 `assets/bgm.mp3` 旁，命名 `assets/bgm.license.json`）：
+
+```json
+{
+  "title": "Example BGM",
+  "artist": "Example Artist",
+  "license": "CC-BY-4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://example.com/music/123",
+  "attribution": "Example Artist — Example BGM (CC BY 4.0)",
+  "isrc": "XX-XXX-00-00000"
+}
+```
+
+音频许可判定口径（与代码依赖共用动作矩阵）：
+
+| 证据 | 分发形态下的判定 |
+|---|---|
+| `CC0-1.0` / `Public-Domain` | ✅ `OK`（仍建议核实「公有领域」声明的出处） |
+| `CC-BY-*` | ✅ `OK`，但必须有完整署名；缺则 ⚠️ `ATTENTION` |
+| `CC-BY-SA-*` | ⛔ `VIOLATION`（衍生作品须同协议共享） |
+| `CC-BY-ND-*` | ⚠️ `ATTENTION`（不得修改/演绎） |
+| `CC-BY-NC-*` | ⛔ `VIOLATION`（禁商用；广告/赞助/付费产品都算商用） |
+| 保留所有权利 / `All-Rights-Reserved` | ⛔ `VIOLATION` |
+| 免版税 / 平台条款（Pixabay、YouTube Audio Library、Epidemic Sound 等） | ⚠️ `ATTENTION`：免版税 ≠ 免版权，须读具体条款 |
+| 没写许可 / 认不出 | ❓ `UNKNOWN`；加 `--strict` 时退出码 `2` |
+| MIDI / SoundFont 的内嵌版权文本 | 只是线索，不等于许可；没有明示许可仍是 `UNKNOWN` |
+
+### 可选：指纹识别（`--identify`）
+
+```bash
+export ACOUSTID_CLIENT_KEY="..."   # 到 acoustid.org 注册应用；不要写进仓库/命令历史
+# 2027-01-01 起 AcoustID 查询还需要用户 API key：
+export ACOUSTID_USER_KEY="..."
+python3 bin/license-audit.py <项目> --audio --identify --mode distribute
+```
+
+- 需要 `fpcalc`（Chromaprint 的命令行工具）在 `PATH` 里，或用 `--fpcalc` / `$FPCALC` 指定。
+- 只把**指纹 + 时长**发给 AcoustID，不上传音频；识别结果会写进报告，但**识别≠授权**。
+- AcoustID 对**非商业用途免费**，商业应用需通过 [acoustid.biz](https://acoustid.biz/) 另行登记；请求上限约 3 次/秒。
+- 我们从 2026-12 的官方公告起按「应用 key + 用户 key」设计：2027-01-01 后没有用户 key 的查询会被拒绝（错误码 21）。
+- 不做 Shazam/AudioTag 的自动上传：前者没有官方公开 API，后者的 ToS 会让你上传的文件进入其数据库并授予它分发许可。
+
+具体工具对比、数据源许可与不能自动判断的部分，见 [`docs/MUSIC-ASSETS.md`](docs/MUSIC-ASSETS.md)。
+
+### 它不能做什么
+
+- 不能判断「谁拥有版权」：AcoustID 只回答「像哪首歌」；版权归属要看授权链/合同/登记。
+- 不能替代**同步许可**：把音乐配进视频通常同时涉及词曲（composition）、录音（master）与同步权，CC 只覆盖授权人拥有的那部分。
+- 不能判断采样、混音、Content ID 认领、平台条款是否被满足；这些要人工/法务。
+- 不能把「找不到作者」当成「可以随便用」：找不到来源的素材一律按保留所有权利处理。
 
 ## 判定口径
 
@@ -123,6 +198,7 @@ python3 bin/selftest.py
 | Rust | 只提示存在 `Cargo.lock`，不猜 | ⚠️ 请另跑 `cargo deny check licenses` |
 | Go | 只提示存在 `go.mod` | ⚠️ 请另跑 `go-licenses check ./...` |
 | Java/PHP/Ruby | 只提示清单文件存在 | ⚠️ 未覆盖 |
+| 音乐/音频素材 | `--audio` 读嵌入标签与 sidecar；`--identify` 可选 AcoustID 指纹 | ✅ 标签/sidecar；⚠️ 授权仍需人工，识别≠授权 |
 
 ## 发布前检查清单
 
@@ -163,11 +239,14 @@ python3 bin/license-audit.py <项目> --emit-license MIT --holder "你的名字�
 
 装成插件还要多两件事：`"private": false`（否则 npm 拒发）、以及随包图标/字体的授权（走下面「一·五」的素材台账）。
 
-### 一·五、素材也要登（工具扫不到的那部分）
+### 一·五、素材也要登（工具只能扫一部分）
 
 项目里用了他人的图片/字体/图标/音乐/引文，就复制 `templates/ASSET-LICENSES.md` 到项目根、逐行登记。
 发布前 `grep -nE '\| *(⬜|⛔)' ASSET-LICENSES.md` 必须是空——**留一行 ⬜ 就等于没核过**。
 CC 七种组合的判定口径（NC⇒`VIOLATION`、ND⇒`ATTENTION`、纯 BY⇒`OK`）已进策略库。
+
+**音频/音乐/BGM/MIDI/SoundFont 先跑 `--audio`**（见上文），工具会把标签/sidecar 里的许可与判定填进报告初表；
+但它不判断授权链，也不能代替素材台账里的人工核销。图片/字体/图标/视频/引文仍然要人工登记。
 
 ### 二、再查「我吃了什么协议」（入向）
 
@@ -222,8 +301,10 @@ python3 projects/license-compliance/bin/license-audit.py . --mode distribute >/d
 3. **跨协议兼容性只做了同族一条最粗规则**。GPL-2.0-only 与 GPL-3.0、Apache-2.0 与 GPL-2.0 这类真实冲突需要人工/法务判断。
 4. **不判断"链接方式"**：LGPL 静态链接 vs 动态链接的义务不同，工具看不出你怎么链的。
 5. **npm 元数据经常本身是错的**（上游写错 license 字段），工具只能照抄并标 `UNKNOWN`。
-6. **素材许可完全扫不到**：图片 / 字体 / 图标 / 音频 / 视频 / 引文 的许可不在任何包元数据里。
-   这类走人工台账 `templates/ASSET-LICENSES.md`（复制到项目根改 `ASSET-LICENSES.md`）。
+6. **素材许可只能扫一部分**：音频/音乐/BGM/MIDI/SoundFont 可用 `--audio` 读标签与 sidecar；
+   图片 / 字体 / 图标 / 视频 / 引文 仍扫不到。所有素材都要走人工台账
+   `templates/ASSET-LICENSES.md`（复制到项目根改 `ASSET-LICENSES.md`）。
+   即便 `--audio` 判了 `OK`，也只是「文件里写明的许可在当前形态下允许分发」，不等于权利链完整。
 7. **闭源是合同不是协议**：EULA / 商业许可没有统一清单，工具只能按"未授权"处理（`UNLICENSED`、`proprietary`、
    `all rights reserved`、`SEE LICENSE IN` ⇒ `UNKNOWN`/`custom`），具体条款必须人读。
 
@@ -260,6 +341,8 @@ python3 bin/license-audit.py . --emit-license MIT \
 - **加协议**：改 `policy.json` 的 `licenses`（加一行）或 `custom_patterns`（认人话）；
 - **改判定口径**：改 `license_class` 的 `actions`；改之前先跟用户确认，这等于改公司合规政策；
 - **加识别特征**：改 `bin/license-audit.py` 的 `TEXT_SIGNATURES`，**改完必须跑 `bin/selftest.py`**。
+- **加音频许可/平台条款**：改 `policy.json` 的 `audio.license_aliases` / `audio.licenses` / `audio.custom_patterns`；
+- **改音频解析/识别**：改 `bin/license-audit.py` 的 `音乐 / 音频素材` 段，**改完必须跑 `bin/selftest.py`**。
 
 开发时踩过的坑（都已固化成断言，别再踩）：
 

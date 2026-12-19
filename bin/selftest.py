@@ -258,6 +258,186 @@ try:
 finally:
     shutil.rmtree(tmpd, ignore_errors=True)
 
+
+# ------------------------------------------------- H. 音频/音乐素材
+print("H. 音频/音乐素材（--audio）")
+
+
+def _synchsafe(n):
+    return bytes([(n >> 21) & 0x7F, (n >> 14) & 0x7F, (n >> 7) & 0x7F, n & 0x7F])
+
+
+def _id3_frame(fid, payload):
+    return fid.encode("ascii") + _synchsafe(len(payload)) + b"\x00\x00" + payload
+
+
+def _id3_text(s):
+    return b"\x03" + s.encode("utf-8")
+
+
+def _id3_txxx(desc, val):
+    return b"\x03" + desc.encode("utf-8") + b"\x00" + val.encode("utf-8")
+
+
+def _id3_mp3(frames):
+    body = b"".join(frames)
+    return b"ID3\x04\x00\x00" + _synchsafe(len(body)) + body + b"\xff\xfb\x90\x00" * 8
+
+
+def _vlq(n):
+    out = bytes([n & 0x7F])
+    n >>= 7
+    while n:
+        out = bytes([(n & 0x7F) | 0x80]) + out
+        n >>= 7
+    return out
+
+
+def _midi_meta(tp, data):
+    return b"\xff" + bytes([tp]) + _vlq(len(data)) + data
+
+
+def _midi(note):
+    track = (_vlq(0) + _midi_meta(0x03, b"Track 1")
+             + _vlq(0) + _midi_meta(0x02, note.encode("utf-8"))
+             + _vlq(0) + b"\xff\x2f\x00")
+    return (b"MThd" + (6).to_bytes(4, "big") + (0).to_bytes(2, "big")
+            + (1).to_bytes(2, "big") + (96).to_bytes(2, "big")
+            + b"MTrk" + len(track).to_bytes(4, "big") + track)
+
+
+def _riff_chunk(cid, data):
+    return cid + len(data).to_bytes(4, "little") + data + (b"\x00" if len(data) % 2 else b"")
+
+
+def _sf2(copyright_text):
+    info = (_riff_chunk(b"ICOP", copyright_text.encode("utf-8"))
+            + _riff_chunk(b"INAM", b"TestFont")
+            + _riff_chunk(b"ISFT", b"TestTool"))
+    lst = _riff_chunk(b"LIST", b"INFO" + info)
+    return b"RIFF" + (4 + len(lst)).to_bytes(4, "little") + b"sfbk" + lst
+
+
+def _run_json(args):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+        rc = la.main(args)
+    text = buf.getvalue()
+    i = text.find("{")
+    return rc, json.loads(text[i:]) if i >= 0 else None
+
+
+# 许可归一化与判定
+eq(la.normalize_audio_license("CC-BY-4.0", POLICY), "CC-BY-4.0", "H1 CC-BY 归一")
+eq(la.normalize_audio_license("Creative Commons Attribution 4.0", POLICY), "CC-BY-4.0",
+   "H2 整句 CC-BY 归一")
+eq(la.normalize_audio_license("https://creativecommons.org/licenses/by/4.0/", POLICY),
+   "CC-BY-4.0", "H3 CC 许可 URL 归一")
+eq(la.normalize_audio_license("CC0 1.0 Universal", POLICY), "CC0-1.0", "H4 CC0 归一")
+eq(la.normalize_audio_license("Public Domain", POLICY), "Public-Domain", "H5 公有领域")
+eq(la.normalize_audio_license("All rights reserved", POLICY), "All-Rights-Reserved",
+   "H6 保留所有权利")
+eq(la.normalize_audio_license("Royalty Free", POLICY), "Royalty-Free", "H7 免版税")
+eq(la.normalize_audio_license("Pixabay Content License", POLICY),
+   "Pixabay Content License", "H8 平台条款保留原文")
+eq(la.normalize_audio_license("© 2024 Someone", POLICY), None, "H9 只有版权行不算许可")
+
+
+def _audio_verdict(lic, mode="distribute"):
+    dep = la.Dep("x", "", lic, "test", "audio", "x")
+    return la.evaluate(dep, POLICY, mode, None, {}, audio=True)["verdict"]
+
+
+eq(_audio_verdict("CC-BY-4.0"), "OK", "H10 CC-BY 分发 OK（署名义务另算）")
+eq(_audio_verdict("CC-BY-NC-4.0"), "VIOLATION", "H11 CC-BY-NC 分发违规")
+eq(_audio_verdict("All-Rights-Reserved"), "VIOLATION", "H12 保留所有权利分发违规")
+eq(_audio_verdict("Royalty-Free"), "ATTENTION", "H13 免版税只是需核对条款")
+eq(_audio_verdict("Pixabay Content License"), "ATTENTION", "H14 平台条款是 custom")
+eq(_audio_verdict("CC0-1.0"), "OK", "H15 CC0 分发 OK")
+eq(_audio_verdict("NOASSERTION"), "UNKNOWN", "H16 未声明仍是 UNKNOWN")
+
+# 解析器
+mp3 = _id3_mp3([
+    _id3_frame("TIT2", _id3_text("Test Song")),
+    _id3_frame("TPE1", _id3_text("Test Artist")),
+    _id3_frame("TCOP", _id3_text("All rights reserved")),
+    _id3_frame("TXXX", _id3_txxx("LICENSE", "CC-BY-4.0")),
+    _id3_frame("TXXX", _id3_txxx("SOURCE", "https://example.com/song")),
+])
+audio_tmp = tempfile.mkdtemp(prefix="la-audio-selftest-")
+try:
+    proj = os.path.join(audio_tmp, "proj")
+    os.makedirs(os.path.join(proj, "assets"))
+    open(os.path.join(proj, "LICENSE"), "w").write("MIT License\n")
+    open(os.path.join(proj, "assets", "song.mp3"), "wb").write(mp3)
+    # 只有标题、没有许可
+    open(os.path.join(proj, "assets", "nolicense.mp3"), "wb").write(
+        _id3_mp3([_id3_frame("TIT2", _id3_text("No License"))]))
+    # CC-BY 但缺作者/来源 ⇒ 署名不完整，应降为 ATTENTION
+    open(os.path.join(proj, "assets", "attrib.mp3"), "wb").write(
+        _id3_mp3([_id3_frame("TIT2", _id3_text("Missing Credit")),
+                  _id3_frame("TXXX", _id3_txxx("LICENSE", "CC-BY-4.0"))]))
+    open(os.path.join(proj, "assets", "bad.mid"), "wb").write(_midi("All rights reserved"))
+    open(os.path.join(proj, "assets", "font.sf2"), "wb").write(_sf2("Copyright 2024 Test"))
+    # sidecar 覆盖：CC-BY-NC
+    open(os.path.join(proj, "assets", "side.mp3"), "wb").write(mp3)
+    open(os.path.join(proj, "assets", "side.license.json"), "w").write(
+        json.dumps({"license": "CC-BY-NC-4.0", "author": "Side Author",
+                    "source": "https://example.com/side"}))
+
+    m = la.read_audio_meta(os.path.join(proj, "assets", "song.mp3"))
+    eq(m["title"], "Test Song", "H17 ID3v2 标题")
+    eq(m["artist"], "Test Artist", "H18 ID3v2 艺人")
+    eq(m["license"], "CC-BY-4.0", "H19 TXXX LICENSE 优先于 TCOP 的保留所有权利")
+    eq(m["source_url"], "https://example.com/song", "H20 TXXX SOURCE")
+    mm = la.read_audio_meta(os.path.join(proj, "assets", "bad.mid"))
+    eq(mm["license"], "All rights reserved", "H21 MIDI 版权 meta 事件")
+    fm = la.read_audio_meta(os.path.join(proj, "assets", "font.sf2"))
+    eq(fm["title"], "TestFont", "H22 SF2 INFO INAM")
+    eq(fm["copyright"], "Copyright 2024 Test", "H23 SF2 INFO ICOP")
+
+    rc, d = _run_json([proj, "--audio", "--mode", "distribute", "--json"])
+    eq(rc, 1, "H24 音频有 VIOLATION 时退出码 1")
+    ok(d and d["audio"]["enabled"], "H25 JSON 里 audio.enabled")
+    eq(d["audio"]["summary"]["OK"], 1, "H26 只有 song.mp3 是 OK")
+    eq(d["audio"]["summary"]["UNKNOWN"], 2, "H27 nolicense + font 未知")
+    eq(d["audio"]["summary"]["VIOLATION"], 2, "H28 bad.mid + side(CC-BY-NC) 违规")
+    eq(d["audio"]["summary"]["ATTENTION"], 1, "H29 attrib.mp3 缺署名降为 ATTENTION")
+    by_path = {a["path"].replace("\\", "/"): a for a in d["audio"]["assets"]}
+    eq(by_path["assets/song.mp3"]["license"], "CC-BY-4.0", "H30 路径与许可对应")
+    eq(by_path["assets/side.mp3"]["license"], "CC-BY-NC-4.0", "H31 sidecar 覆盖嵌入标签")
+    eq(by_path["assets/attrib.mp3"]["verdict"], "ATTENTION", "H32 缺署名降级")
+
+    # 没有音频素材：--audio 不报错，也不该假装通过
+    empty = os.path.join(audio_tmp, "empty")
+    os.makedirs(empty)
+    open(os.path.join(empty, "LICENSE"), "w").write("MIT License\n")
+    rc, d = _run_json([empty, "--audio", "--mode", "distribute", "--json"])
+    eq(rc, 0, "H33 无音频素材时退出码 0（但报告会声明未找到）")
+    eq(d["audio"]["summary"], {"VIOLATION": 0, "UNKNOWN": 0, "ATTENTION": 0, "OK": 0},
+       "H34 无音频素材计数为 0")
+
+    # AcoustID 响应解析（纯函数，不联网）
+    hit, note = la._parse_acoustid_response({
+        "status": "ok",
+        "results": [{"score": 0.98, "recordings": [{
+            "id": "abc", "title": "T", "artists": [{"name": "A"}]}]}]})
+    eq((hit or {}).get("title"), "T", "H35 AcoustID 命中取第一首")
+    eq((hit or {}).get("artist"), "A", "H36 AcoustID 艺人不丢")
+    hit, note = la._parse_acoustid_response({"status": "ok", "results": []})
+    eq(hit, None, "H37 AcoustID 空结果不当命中")
+
+    # --identify 缺 API key：必须是用法错误，不能静默跳过
+    old_key = os.environ.pop("ACOUSTID_CLIENT_KEY", None)
+    try:
+        rc = quiet([proj, "--identify", "--json"])
+        eq(rc, 3, "H38 --identify 缺 ACOUSTID_CLIENT_KEY 返回 3")
+    finally:
+        if old_key is not None:
+            os.environ["ACOUSTID_CLIENT_KEY"] = old_key
+finally:
+    shutil.rmtree(audio_tmp, ignore_errors=True)
+
 # ---------------------------------------------------------------- 输出
 print()
 if fails:
